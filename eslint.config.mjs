@@ -16,6 +16,9 @@ export default defineConfig([
       ecmaVersion: 2024,
       globals: globals.node,
     },
+    rules: {
+      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
+    },
   },
   {
     files: ['web/**/*.{ts,tsx}'],

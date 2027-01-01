@@ -1,6 +1,6 @@
 # SliqDesk
 
-Multi-tenant support desk SaaS built incrementally in 8 parts. This repository is currently at **Part 2 of 8: Database and Seed**.
+Multi-tenant support desk SaaS built incrementally in 8 parts. This repository is currently at **Part 3 of 8: Auth and Tenant Context**.
 
 ## Prerequisites
 
@@ -21,7 +21,7 @@ Services:
 
 - **PostgreSQL 18 (`db`)**: `localhost:5432` (volume mounted at `/var/lib/postgresql`)
 - **API (`api`)**: `http://localhost:3000/health` (waits for `db` healthcheck, runs migrate + seed on start)
-- **Web (`web`)**: `http://localhost:5173` (waits for `api` healthcheck)
+- **Web (`web`)**: `http://localhost:5173` (proxies `/api/*` to the API for same-origin requests; waits for `api` healthcheck)
 
 To customize ports or database credentials, copy `.env.example` to `.env` and edit as needed. Do not commit `.env`.
 
@@ -65,16 +65,16 @@ npm ci
 
 Run checks from the repository root:
 
-| Command                | What it does                                                |
-| ---------------------- | ----------------------------------------------------------- |
-| `npm run lint`         | Runs ESLint (flat config) across `api` and `web`            |
-| `npm run format`       | Formats files with Prettier                                 |
-| `npm run format:check` | Checks formatting with Prettier                             |
-| `npm test`             | Runs Vitest unit/HTTP tests in `api`                        |
-| `npm run typecheck`    | Generates Prisma client and runs TypeScript 6.0 checks      |
-| `npm run build`        | Generates Prisma client and builds `api` and `web`          |
-| `npm run db:migrate`   | Applies pending Prisma migrations (requires `DATABASE_URL`) |
-| `npm run db:seed`      | Runs compiled idempotent seed (requires `DATABASE_URL`)     |
+| Command                | What it does                                                                   |
+| ---------------------- | ------------------------------------------------------------------------------ |
+| `npm run lint`         | Runs ESLint (flat config) across `api` and `web`                               |
+| `npm run format`       | Formats files with Prettier                                                    |
+| `npm run format:check` | Checks formatting with Prettier                                                |
+| `npm test`             | Runs Vitest tests in `api` against `sliqdesk_test` (requires Postgres running) |
+| `npm run typecheck`    | Generates Prisma client and runs TypeScript 6.0 checks                         |
+| `npm run build`        | Generates Prisma client and builds `api` and `web`                             |
+| `npm run db:migrate`   | Applies pending Prisma migrations (requires `DATABASE_URL`)                    |
+| `npm run db:seed`      | Runs compiled idempotent seed (requires `DATABASE_URL`)                        |
 
 Database commands inside `api/`:
 
@@ -84,4 +84,19 @@ npx prisma validate        # Validate schema.prisma
 npx prisma generate        # Regenerate Prisma 7 client into src/generated/prisma
 npx prisma migrate deploy  # Apply committed migrations
 npm run db:seed            # Run idempotent seed (build first with npm run build)
+```
+
+## Auth Endpoints
+
+| Method | Path           | Purpose                                                             |
+| ------ | -------------- | ------------------------------------------------------------------- |
+| `POST` | `/auth/signup` | Create organization + `ADMIN` user + session cookie (201)           |
+| `POST` | `/auth/login`  | Verify email/password + set session cookie (200)                    |
+| `POST` | `/auth/logout` | Delete session + clear cookie (204)                                 |
+| `GET`  | `/auth/me`     | Return authenticated user, role, and organization (200, needs auth) |
+
+Tests use the dedicated `sliqdesk_test` database (`TEST_DATABASE_URL`, auto-created and migrated on test startup) and refuse to run against the development database `sliqdesk`. Start PostgreSQL first (`docker compose up -d db`), then run:
+
+```bash
+npm test
 ```

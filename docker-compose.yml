@@ -30,6 +30,8 @@ services:
       PORT: 3000
       DATABASE_URL: postgresql://${POSTGRES_USER:-sliqdesk}:${POSTGRES_PASSWORD:-sliqdesk_dev_password}@db:5432/${POSTGRES_DB:-sliqdesk}
       WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:5173}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      SESSION_TTL_HOURS: ${SESSION_TTL_HOURS:-168}
     ports:
       - '${API_PORT:-3000}:3000'
     healthcheck:
@@ -50,8 +52,10 @@ services:
       context: .
       dockerfile: web/Dockerfile
       args:
-        VITE_API_URL: ${VITE_API_URL:-http://localhost:3000}
+        VITE_API_URL: ${VITE_API_URL:-/api}
     restart: unless-stopped
+    environment:
+      VITE_PROXY_TARGET: http://api:3000
     depends_on:
       api:
         condition: service_healthy

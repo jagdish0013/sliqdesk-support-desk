@@ -16,10 +16,15 @@ describe('GET /health', () => {
     expect(typeof response.body.timestamp).toBe('string');
   });
 
-  it('returns 404 for unknown routes', async () => {
+  it('returns consistent 404 JSON error for unknown routes', async () => {
     const response = await request(app).get('/does-not-exist');
 
     expect(response.status).toBe(404);
-    expect(response.body).toEqual({ error: 'Not found' });
+    expect(response.body).toEqual({
+      error: {
+        code: 'NOT_FOUND',
+        message: 'Not found',
+      },
+    });
   });
 });

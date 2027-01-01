@@ -2,7 +2,7 @@ FROM node:26
 
 WORKDIR /app
 
-ARG VITE_API_URL=http://localhost:3000
+ARG VITE_API_URL=/api
 ENV VITE_API_URL=$VITE_API_URL
 
 COPY web/package.json web/package-lock.json ./

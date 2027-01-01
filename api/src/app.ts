@@ -1,8 +1,24 @@
 import express from 'express';
 import type { Express, Request, Response } from 'express';
+import { loadConfig } from './config.js';
+import type { AppConfig } from './config.js';
+import { AppError, errorHandler } from './errors.js';
+import type { PrismaClient } from './generated/prisma/client.js';
+import { createOriginGuard } from './middleware/origin.js';
+import { createAuthRouter } from './routes/auth.js';
 
-export function createApp(): Express {
+export interface CreateAppOptions {
+  prisma?: PrismaClient;
+  config?: AppConfig;
+}
+
+export function createApp(options: CreateAppOptions = {}): Express {
+  const config = options.config ?? loadConfig();
   const app = express();
+
+  app.disable('x-powered-by');
+  app.use(express.json({ limit: '100kb' }));
+  app.use(createOriginGuard(config.allowedOrigins));
 
   app.get('/health', (_req: Request, res: Response) => {
     res.status(200).json({
@@ -12,9 +28,15 @@ export function createApp(): Express {
     });
   });
 
-  app.use((_req: Request, res: Response) => {
-    res.status(404).json({ error: 'Not found' });
+  if (options.prisma) {
+    app.use('/auth', createAuthRouter(options.prisma, config));
+  }
+
+  app.use((_req: Request, _res: Response, next) => {
+    next(new AppError(404, 'NOT_FOUND', 'Not found'));
   });
+
+  app.use(errorHandler);
 
   return app;
 }

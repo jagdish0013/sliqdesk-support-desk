@@ -1,25 +1,26 @@
+import 'dotenv/config';
 import { createApp } from './app.js';
+import { loadConfig } from './config.js';
+import { createPrismaClient } from './db.js';
 
-const rawPort = process.env.PORT ?? '3000';
-const port = Number(rawPort);
+const config = loadConfig();
+const prisma = createPrismaClient();
+const app = createApp({ prisma, config });
 
-if (!Number.isInteger(port) || port < 1 || port > 65535) {
-  throw new Error(`Invalid PORT value: ${rawPort}`);
-}
-
-const app = createApp();
-const server = app.listen(port, '0.0.0.0', () => {
-  console.log(`SliqDesk API listening on http://0.0.0.0:${port}`);
+const server = app.listen(config.port, '0.0.0.0', () => {
+  console.log(`SliqDesk API listening on http://0.0.0.0:${config.port}`);
 });
 
 function shutdown(signal: string): void {
   console.log(`Received ${signal}, shutting down gracefully...`);
   server.close((error) => {
-    if (error) {
-      console.error('Error during server shutdown:', error);
-      process.exit(1);
-    }
-    process.exit(0);
+    void prisma.$disconnect().finally(() => {
+      if (error) {
+        console.error('Error during server shutdown:', error);
+        process.exit(1);
+      }
+      process.exit(0);
+    });
   });
 }
 
