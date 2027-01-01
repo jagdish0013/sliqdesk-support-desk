@@ -1,0 +1,126 @@
+generator client {
+  provider               = "prisma-client"
+  output                 = "../src/generated/prisma"
+  moduleFormat           = "esm"
+  generatedFileExtension = "ts"
+  importFileExtension    = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  AGENT
+  VIEWER
+}
+
+enum Status {
+  open
+  in_progress
+  resolved
+  closed
+}
+
+enum Priority {
+  low
+  medium
+  high
+  urgent
+}
+
+model Organization {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users    User[]
+  tickets  Ticket[]
+  comments Comment[]
+
+  @@map("organizations")
+}
+
+model User {
+  id             String    @id @default(uuid()) @db.Uuid
+  organizationId String    @db.Uuid
+  name           String
+  email          String    @unique
+  passwordHash   String
+  role           Role
+  removedAt      DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  sessions        Session[]
+  createdTickets  Ticket[]     @relation("TicketCreator")
+  assignedTickets Ticket[]     @relation("TicketAssignee")
+  comments        Comment[]
+
+  @@unique([id, organizationId])
+  @@index([organizationId, removedAt])
+  @@map("users")
+}
+
+model Session {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+model Ticket {
+  id              String    @id @default(uuid()) @db.Uuid
+  organizationId  String    @db.Uuid
+  title           String
+  description     String
+  status          Status    @default(open)
+  priority        Priority  @default(medium)
+  assigneeId      String?   @db.Uuid
+  createdById     String    @db.Uuid
+  slaDueAt        DateTime?
+  firstResponseAt DateTime?
+  overdueAt       DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  createdBy    User         @relation("TicketCreator", fields: [createdById, organizationId], references: [id, organizationId], onDelete: Restrict)
+  assignee     User?        @relation("TicketAssignee", fields: [assigneeId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  comments     Comment[]
+
+  @@unique([id, organizationId])
+  @@index([organizationId, createdAt, id])
+  @@index([organizationId, status, priority, assigneeId, createdAt])
+  @@index([organizationId, assigneeId, status])
+  @@index([slaDueAt, overdueAt, firstResponseAt])
+  @@map("tickets")
+}
+
+model Comment {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @db.Uuid
+  ticketId       String   @db.Uuid
+  authorId       String   @db.Uuid
+  body           String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  ticket       Ticket       @relation(fields: [ticketId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  author       User         @relation(fields: [authorId, organizationId], references: [id, organizationId], onDelete: Restrict)
+
+  @@index([organizationId, ticketId, createdAt, id])
+  @@index([authorId, organizationId])
+  @@map("comments")
+}

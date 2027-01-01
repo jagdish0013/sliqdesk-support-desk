@@ -1,6 +1,6 @@
 # SliqDesk
 
-Multi-tenant support desk SaaS built incrementally in 8 parts. This repository is currently at **Part 1 of 8: Project Setup**.
+Multi-tenant support desk SaaS built incrementally in 8 parts. This repository is currently at **Part 2 of 8: Database and Seed**.
 
 ## Prerequisites
 
@@ -15,10 +15,12 @@ From a fresh clone (no `.env` file required—safe local defaults are built into
 docker compose up --build
 ```
 
+On startup, the `api` container automatically runs `prisma migrate deploy` and the idempotent seed script (`node dist/seed.js`) before starting the HTTP server. Restarting containers or re-running the seed does not duplicate records or overwrite existing changes.
+
 Services:
 
 - **PostgreSQL 18 (`db`)**: `localhost:5432` (volume mounted at `/var/lib/postgresql`)
-- **API (`api`)**: `http://localhost:3000/health` (waits for `db` healthcheck)
+- **API (`api`)**: `http://localhost:3000/health` (waits for `db` healthcheck, runs migrate + seed on start)
 - **Web (`web`)**: `http://localhost:5173` (waits for `api` healthcheck)
 
 To customize ports or database credentials, copy `.env.example` to `.env` and edit as needed. Do not commit `.env`.
@@ -28,6 +30,28 @@ To stop the stack:
 ```bash
 docker compose down
 ```
+
+To wipe the database volume and test a clean start from scratch (re-running migrations and seed):
+
+```bash
+docker compose down -v
+docker compose up --build
+```
+
+## Seeded Logins (Local Demo Only)
+
+All seeded demo accounts use the local demo password: `DemoPass123!`
+
+| Organization        | Name        | Email                   | Role   |
+| ------------------- | ----------- | ----------------------- | ------ |
+| Acme Cloud          | Alice Chen  | `admin@acme.demo`       | ADMIN  |
+| Acme Cloud          | Aaron Patel | `agent@acme.demo`       | AGENT  |
+| Acme Cloud          | Maya Brooks | `viewer@acme.demo`      | VIEWER |
+| Northstar Logistics | Nora Vance  | `admin@northstar.demo`  | ADMIN  |
+| Northstar Logistics | Leo Kim     | `agent@northstar.demo`  | AGENT  |
+| Northstar Logistics | Sam Rivera  | `viewer@northstar.demo` | VIEWER |
+
+Seeded data also includes 4 tickets (with 5 comments) in **Acme Cloud** and 3 tickets (with 4 comments) in **Northstar Logistics**.
 
 ## Local Development Commands
 
@@ -41,11 +65,23 @@ npm ci
 
 Run checks from the repository root:
 
-| Command                | What it does                                     |
-| ---------------------- | ------------------------------------------------ |
-| `npm run lint`         | Runs ESLint (flat config) across `api` and `web` |
-| `npm run format`       | Formats files with Prettier                      |
-| `npm run format:check` | Checks formatting with Prettier                  |
-| `npm test`             | Runs Vitest unit/HTTP tests in `api`             |
-| `npm run typecheck`    | Runs TypeScript 6.0 strict checks for both apps  |
-| `npm run build`        | Builds `api` (`dist/`) and `web` (`dist/`)       |
+| Command                | What it does                                                |
+| ---------------------- | ----------------------------------------------------------- |
+| `npm run lint`         | Runs ESLint (flat config) across `api` and `web`            |
+| `npm run format`       | Formats files with Prettier                                 |
+| `npm run format:check` | Checks formatting with Prettier                             |
+| `npm test`             | Runs Vitest unit/HTTP tests in `api`                        |
+| `npm run typecheck`    | Generates Prisma client and runs TypeScript 6.0 checks      |
+| `npm run build`        | Generates Prisma client and builds `api` and `web`          |
+| `npm run db:migrate`   | Applies pending Prisma migrations (requires `DATABASE_URL`) |
+| `npm run db:seed`      | Runs compiled idempotent seed (requires `DATABASE_URL`)     |
+
+Database commands inside `api/`:
+
+```bash
+cd api
+npx prisma validate        # Validate schema.prisma
+npx prisma generate        # Regenerate Prisma 7 client into src/generated/prisma
+npx prisma migrate deploy  # Apply committed migrations
+npm run db:seed            # Run idempotent seed (build first with npm run build)
+```

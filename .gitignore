@@ -7,6 +7,7 @@ web/node_modules/
 dist/
 api/dist/
 web/dist/
+api/src/generated/
 
 # Coverage & test artifacts
 coverage/
