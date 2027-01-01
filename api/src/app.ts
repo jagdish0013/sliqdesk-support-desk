@@ -5,6 +5,7 @@ import type { AppConfig } from './config.js';
 import { AppError, errorHandler } from './errors.js';
 import type { PrismaClient } from './generated/prisma/client.js';
 import { createOriginGuard } from './middleware/origin.js';
+import type { RealtimeHub } from './realtime.js';
 import { createAuthRouter } from './routes/auth.js';
 import { createMembersRouter } from './routes/members.js';
 import { createTicketsRouter } from './routes/tickets.js';
@@ -12,6 +13,7 @@ import { createTicketsRouter } from './routes/tickets.js';
 export interface CreateAppOptions {
   prisma?: PrismaClient;
   config?: AppConfig;
+  realtime?: RealtimeHub;
 }
 
 export function createApp(options: CreateAppOptions = {}): Express {
@@ -31,9 +33,9 @@ export function createApp(options: CreateAppOptions = {}): Express {
   });
 
   if (options.prisma) {
-    app.use('/auth', createAuthRouter(options.prisma, config));
-    app.use('/members', createMembersRouter(options.prisma, config));
-    app.use('/tickets', createTicketsRouter(options.prisma, config));
+    app.use('/auth', createAuthRouter(options.prisma, config, options.realtime));
+    app.use('/members', createMembersRouter(options.prisma, config, options.realtime));
+    app.use('/tickets', createTicketsRouter(options.prisma, config, options.realtime));
   }
 
   app.use((_req: Request, _res: Response, next) => {

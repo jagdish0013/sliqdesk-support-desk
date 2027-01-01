@@ -42,6 +42,7 @@ services:
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
       SESSION_TTL_HOURS: ${SESSION_TTL_HOURS:-168}
       SLA_MINUTES: ${SLA_MINUTES:-2}
+      SLA_CHECK_SECONDS: ${SLA_CHECK_SECONDS:-10}
     ports:
       - '${API_PORT:-3000}:3000'
     healthcheck:

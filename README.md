@@ -1,6 +1,6 @@
 # SliqDesk
 
-Multi-tenant support desk SaaS built incrementally in 8 parts. This repository is currently at **Part 5 of 8: Tickets and Comments**.
+Multi-tenant support desk SaaS built incrementally in 8 parts. This repository is currently at **Part 6 of 8: Real-Time and SLA Alerts**.
 
 ## Prerequisites
 
@@ -21,7 +21,7 @@ Services:
 
 - **PostgreSQL 18 (`db`)**: `localhost:5432` (volume mounted at `/var/lib/postgresql`)
 - **API (`api`)**: `http://localhost:3000/health` (waits for `db` healthcheck, runs migrate + seed on start)
-- **Web (`web`)**: `http://localhost:5173` (proxies `/api/*` to the API for same-origin requests; waits for `api` healthcheck)
+- **Web (`web`)**: `http://localhost:5173` (proxies `/api/*` and `/socket.io/*` WebSockets to the API; waits for `api` healthcheck)
 
 To customize ports or database credentials, copy `.env.example` to `.env` and edit as needed. Do not commit `.env`.
 
@@ -120,3 +120,19 @@ Tests use the dedicated `DB_TEST_NAME` database (default `sliqdesk_test`, auto-c
 ```bash
 npm test
 ```
+
+## Real-Time Events & SLA Alerts
+
+Socket.IO authenticates with the `sliqdesk_session` cookie (validating `Origin`, expiry, and `removedAt`), joins each socket server-side to its organization room and session room, and emits ID-only payloads (`ticket.created`, `ticket.updated`, `comment.created`, `ticket.overdue`) strictly after DB commits.
+
+### How to Trigger an SLA Alert
+
+1. Start the stack with defaults (`SLA_MINUTES=2`, `SLA_CHECK_SECONDS=10`), or lower them in `.env` (e.g., `SLA_MINUTES=1`, `SLA_CHECK_SECONDS=5`).
+2. Create a `high` or `urgent` ticket via `POST /api/tickets` (or wait for the seeded urgent ticket `Production SSO login returning 502` after restarting from a clean volume).
+3. Do not add an `ADMIN` or `AGENT` comment before `slaDueAt` passes.
+4. On the next check tick (or immediately on API startup if it became due while stopped), the worker flags `overdueAt` atomically and emits `ticket.overdue` (`{ ticketId }`) to that organization's room.
+
+### Known Limits
+
+- **Single API instance only:** Socket.IO uses the default in-memory adapter (no Redis), so real-time events only reach clients connected to the same API instance.
+- **At-most-once live delivery on crash:** Events are emitted after the database transaction commits. If the API process crashes between commit and emit, the live event can be lost, though the database state remains correct after a refetch.

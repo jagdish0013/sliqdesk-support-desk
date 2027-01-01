@@ -14,6 +14,7 @@ import type { AppConfig } from '../config.js';
 import { AppError } from '../errors.js';
 import type { PrismaClient } from '../generated/prisma/client.js';
 import { createRequireAuth } from '../middleware/auth.js';
+import type { RealtimeHub } from '../realtime.js';
 
 const INVALID_CREDENTIALS_MESSAGE = 'Invalid email or password';
 
@@ -35,7 +36,11 @@ function isUniqueConstraintError(err: unknown): boolean {
   );
 }
 
-export function createAuthRouter(prisma: PrismaClient, config: AppConfig): Router {
+export function createAuthRouter(
+  prisma: PrismaClient,
+  config: AppConfig,
+  realtime?: RealtimeHub,
+): Router {
   const router = Router();
   const requireAuth = createRequireAuth(prisma, config);
 
@@ -144,7 +149,14 @@ export function createAuthRouter(prisma: PrismaClient, config: AppConfig): Route
     const rawToken = parseCookie(req.headers.cookie, config.sessionCookieName);
     if (rawToken) {
       const tokenHash = hashSessionToken(rawToken);
+      const session = await prisma.session.findUnique({
+        where: { tokenHash },
+        select: { id: true },
+      });
       await prisma.session.deleteMany({ where: { tokenHash } });
+      if (session) {
+        realtime?.disconnectSession(session.id);
+      }
     }
 
     clearSessionCookie(res, config);

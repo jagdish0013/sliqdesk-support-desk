@@ -6,6 +6,7 @@ import { AppError } from '../errors.js';
 import type { PrismaClient } from '../generated/prisma/client.js';
 import { createMemberSchema, memberIdSchema, updateMemberRoleSchema } from '../members/schemas.js';
 import { createRequireAuth, requireRole } from '../middleware/auth.js';
+import type { RealtimeHub } from '../realtime.js';
 
 function isUniqueConstraintError(err: unknown): boolean {
   return (
@@ -23,7 +24,11 @@ function getAuth(req: Request) {
   return req.auth;
 }
 
-export function createMembersRouter(prisma: PrismaClient, config: AppConfig): Router {
+export function createMembersRouter(
+  prisma: PrismaClient,
+  config: AppConfig,
+  realtime?: RealtimeHub,
+): Router {
   const router = Router();
   const requireAuth = createRequireAuth(prisma, config);
 
@@ -78,7 +83,7 @@ export function createMembersRouter(prisma: PrismaClient, config: AppConfig): Ro
     const memberId = memberIdSchema.parse(req.params.id);
     const input = updateMemberRoleSchema.parse(req.body);
 
-    const member = await prisma.$transaction(async (tx) => {
+    const { member, unassignedTicketIds } = await prisma.$transaction(async (tx) => {
       // Lock the organization row to serialize admin-count checks within this tenant.
       await tx.$queryRaw<{ id: string }[]>`
         SELECT id FROM "organizations" WHERE id = ${auth.organizationId}::uuid FOR UPDATE
@@ -125,19 +130,38 @@ export function createMembersRouter(prisma: PrismaClient, config: AppConfig): Ro
         select: { id: true, name: true, email: true, role: true },
       });
 
+      let unassignedIds: string[] = [];
       if (input.role === 'VIEWER' && target.role !== 'VIEWER') {
-        await tx.ticket.updateMany({
+        const toUnassign = await tx.ticket.findMany({
           where: {
             organizationId: auth.organizationId,
             assigneeId: target.id,
             status: { not: 'closed' },
           },
-          data: { assigneeId: null },
+          select: { id: true },
         });
+        unassignedIds = toUnassign.map((t) => t.id);
+
+        if (unassignedIds.length > 0) {
+          await tx.ticket.updateMany({
+            where: {
+              organizationId: auth.organizationId,
+              id: { in: unassignedIds },
+            },
+            data: { assigneeId: null },
+          });
+        }
       }
 
-      return updated;
+      return { member: updated, unassignedTicketIds: unassignedIds };
     });
+
+    if (realtime) {
+      await realtime.disconnectUser(auth.organizationId, member.id);
+      for (const ticketId of unassignedTicketIds) {
+        realtime.emitTicketUpdated(auth.organizationId, ticketId);
+      }
+    }
 
     res.status(200).json({ member });
   });
@@ -146,7 +170,7 @@ export function createMembersRouter(prisma: PrismaClient, config: AppConfig): Ro
     const auth = getAuth(req);
     const memberId = memberIdSchema.parse(req.params.id);
 
-    await prisma.$transaction(async (tx) => {
+    const unassignedTicketIds = await prisma.$transaction(async (tx) => {
       // Lock the organization row to serialize admin-count checks within this tenant.
       await tx.$queryRaw<{ id: string }[]>`
         SELECT id FROM "organizations" WHERE id = ${auth.organizationId}::uuid FOR UPDATE
@@ -196,15 +220,35 @@ export function createMembersRouter(prisma: PrismaClient, config: AppConfig): Ro
         where: { userId: target.id },
       });
 
-      await tx.ticket.updateMany({
+      const toUnassign = await tx.ticket.findMany({
         where: {
           organizationId: auth.organizationId,
           assigneeId: target.id,
           status: { not: 'closed' },
         },
-        data: { assigneeId: null },
+        select: { id: true },
       });
+      const unassignedIds = toUnassign.map((t) => t.id);
+
+      if (unassignedIds.length > 0) {
+        await tx.ticket.updateMany({
+          where: {
+            organizationId: auth.organizationId,
+            id: { in: unassignedIds },
+          },
+          data: { assigneeId: null },
+        });
+      }
+
+      return unassignedIds;
     });
+
+    if (realtime) {
+      await realtime.disconnectUser(auth.organizationId, memberId);
+      for (const ticketId of unassignedTicketIds) {
+        realtime.emitTicketUpdated(auth.organizationId, ticketId);
+      }
+    }
 
     res.status(204).end();
   });

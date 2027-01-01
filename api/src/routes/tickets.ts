@@ -5,6 +5,7 @@ import { AppError } from '../errors.js';
 import type { Prisma, PrismaClient } from '../generated/prisma/client.js';
 import type { Role } from '../generated/prisma/enums.js';
 import { createRequireAuth, requireRole } from '../middleware/auth.js';
+import type { RealtimeHub } from '../realtime.js';
 import { canTransitionStatus, computeInitialSlaDueAt, computeSlaPatch } from '../tickets/rules.js';
 import {
   createCommentSchema,
@@ -113,7 +114,11 @@ async function loadActiveWriterRole(
   return actor.role;
 }
 
-export function createTicketsRouter(prisma: PrismaClient, config: AppConfig): Router {
+export function createTicketsRouter(
+  prisma: PrismaClient,
+  config: AppConfig,
+  realtime?: RealtimeHub,
+): Router {
   const router = Router();
   const requireAuth = createRequireAuth(prisma, config);
 
@@ -149,6 +154,7 @@ export function createTicketsRouter(prisma: PrismaClient, config: AppConfig): Ro
       });
     });
 
+    realtime?.emitTicketCreated(auth.organizationId, ticket.id);
     res.status(201).json({ ticket });
   });
 
@@ -290,6 +296,7 @@ export function createTicketsRouter(prisma: PrismaClient, config: AppConfig): Ro
       });
     });
 
+    realtime?.emitTicketUpdated(auth.organizationId, ticket.id);
     res.status(200).json({ ticket });
   });
 
@@ -343,7 +350,7 @@ export function createTicketsRouter(prisma: PrismaClient, config: AppConfig): Ro
       const ticketId = ticketIdSchema.parse(req.params.id);
       const input = createCommentSchema.parse(req.body);
 
-      const comment = await prisma.$transaction(async (tx) => {
+      const { comment, ticketUpdated } = await prisma.$transaction(async (tx) => {
         await lockTicketInOrg(tx, ticketId, auth.organizationId);
         await loadActiveWriterRole(tx, auth.userId, auth.organizationId);
 
@@ -370,6 +377,7 @@ export function createTicketsRouter(prisma: PrismaClient, config: AppConfig): Ro
           select: commentSelect,
         });
 
+        let updatedFirstResponse = false;
         if (ticket.firstResponseAt === null) {
           await tx.ticket.update({
             where: { id: ticketId },
@@ -378,10 +386,16 @@ export function createTicketsRouter(prisma: PrismaClient, config: AppConfig): Ro
               overdueAt: null,
             },
           });
+          updatedFirstResponse = true;
         }
 
-        return created;
+        return { comment: created, ticketUpdated: updatedFirstResponse };
       });
+
+      realtime?.emitCommentCreated(auth.organizationId, ticketId, comment.id);
+      if (ticketUpdated) {
+        realtime?.emitTicketUpdated(auth.organizationId, ticketId);
+      }
 
       res.status(201).json({ comment });
     },

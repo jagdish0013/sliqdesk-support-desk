@@ -5,11 +5,16 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, '.', 'VITE_');
   const apiProxyTarget = env.VITE_PROXY_TARGET || 'http://localhost:3000';
 
-  const apiProxy = {
+  const proxy = {
     '/api': {
       target: apiProxyTarget,
       changeOrigin: false,
       rewrite: (path: string) => path.replace(/^\/api/, ''),
+    },
+    '/socket.io': {
+      target: apiProxyTarget,
+      ws: true,
+      changeOrigin: false,
     },
   };
 
@@ -17,11 +22,11 @@ export default defineConfig(({ mode }) => {
     plugins: [react()],
     server: {
       port: 5173,
-      proxy: apiProxy,
+      proxy,
     },
     preview: {
       port: 5173,
-      proxy: apiProxy,
+      proxy,
     },
   };
 });
