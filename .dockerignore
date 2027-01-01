@@ -1,0 +1,34 @@
+# Dependencies
+node_modules
+api/node_modules
+web/node_modules
+
+# Build outputs
+dist
+api/dist
+web/dist
+
+# Coverage
+coverage
+api/coverage
+web/coverage
+
+# Git & docs
+.git
+.gitignore
+README.md
+AGENTS.md
+prompts
+*.pdf
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Logs & OS files
+*.log
+.DS_Store
+Thumbs.db
+.vscode
+.idea

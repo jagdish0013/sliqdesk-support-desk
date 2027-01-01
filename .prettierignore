@@ -1,0 +1,8 @@
+node_modules
+dist
+coverage
+package-lock.json
+api/package-lock.json
+web/package-lock.json
+prompts
+*.pdf
