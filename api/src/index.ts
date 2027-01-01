@@ -1,8 +1,9 @@
-import 'dotenv/config';
 import { createApp } from './app.js';
 import { loadConfig } from './config.js';
 import { createPrismaClient } from './db.js';
+import { loadEnvFiles } from './env.js';
 
+loadEnvFiles();
 const config = loadConfig();
 const prisma = createPrismaClient();
 const app = createApp({ prisma, config });

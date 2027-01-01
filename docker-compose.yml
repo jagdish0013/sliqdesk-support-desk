@@ -3,15 +3,15 @@ services:
     image: postgres:18
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-sliqdesk}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sliqdesk_dev_password}
-      POSTGRES_DB: ${POSTGRES_DB:-sliqdesk}
+      POSTGRES_USER: ${DB_USER:-sliqdesk}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-sliqdesk_dev_password}
+      POSTGRES_DB: ${DB_NAME:-sliqdesk}
     ports:
-      - '${POSTGRES_PORT:-5432}:5432'
+      - '${DB_PORT:-5432}:5432'
     volumes:
       - pgdata:/var/lib/postgresql
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-sliqdesk} -d ${POSTGRES_DB:-sliqdesk}']
+      test: ['CMD-SHELL', 'pg_isready -U ${DB_USER:-sliqdesk} -d ${DB_NAME:-sliqdesk}']
       interval: 5s
       timeout: 5s
       retries: 10
@@ -28,7 +28,16 @@ services:
     environment:
       NODE_ENV: ${NODE_ENV:-development}
       PORT: 3000
-      DATABASE_URL: postgresql://${POSTGRES_USER:-sliqdesk}:${POSTGRES_PASSWORD:-sliqdesk_dev_password}@db:5432/${POSTGRES_DB:-sliqdesk}
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:-sliqdesk}
+      DB_USER: ${DB_USER:-sliqdesk}
+      DB_PASSWORD: ${DB_PASSWORD:-sliqdesk_dev_password}
+      DB_SSL: ${DB_SSL:-false}
+      DB_POOL_MAX: ${DB_POOL_MAX:-10}
+      DB_POOL_MIN: ${DB_POOL_MIN:-2}
+      DB_POOL_ACQUIRE_MS: ${DB_POOL_ACQUIRE_MS:-30000}
+      DB_POOL_IDLE_MS: ${DB_POOL_IDLE_MS:-10000}
       WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:5173}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
       SESSION_TTL_HOURS: ${SESSION_TTL_HOURS:-168}

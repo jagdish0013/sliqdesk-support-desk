@@ -1,19 +1,22 @@
 import { execSync } from 'node:child_process';
 import pg from 'pg';
-import { createPrismaClient } from '../db.js';
+import { buildDatabaseUrl, createPrismaClient } from '../db.js';
+import { loadEnvFiles } from '../env.js';
 import type { PrismaClient } from '../generated/prisma/client.js';
 
-const DEFAULT_TEST_DATABASE_URL =
-  'postgresql://sliqdesk:sliqdesk_dev_password@localhost:5432/sliqdesk_test';
-
 export function resolveSafeTestDatabaseUrl(): string {
-  const urlString = process.env.TEST_DATABASE_URL || DEFAULT_TEST_DATABASE_URL;
-  const parsed = new URL(urlString);
-  const dbName = parsed.pathname.replace(/^\//, '');
+  loadEnvFiles();
 
-  if (!dbName || dbName === 'sliqdesk' || !dbName.endsWith('_test')) {
+  const devDbName = process.env.DB_NAME?.trim() || 'sliqdesk';
+  const testDbName = process.env.DB_TEST_NAME?.trim() || 'sliqdesk_test';
+  const urlString =
+    process.env.TEST_DATABASE_URL?.trim() || buildDatabaseUrl(process.env, testDbName);
+  const parsed = new URL(urlString);
+  const dbName = decodeURIComponent(parsed.pathname.replace(/^\//, ''));
+
+  if (!dbName || dbName === devDbName || dbName === 'sliqdesk' || !dbName.endsWith('_test')) {
     throw new Error(
-      `Refusing to run tests against database "${dbName}". TEST_DATABASE_URL must point to a dedicated database ending in "_test".`,
+      `Refusing to run tests against database "${dbName}". DB_TEST_NAME / TEST_DATABASE_URL must point to a dedicated database ending in "_test".`,
     );
   }
 
@@ -22,11 +25,15 @@ export function resolveSafeTestDatabaseUrl(): string {
 
 export async function ensureTestDatabaseExists(testDatabaseUrl: string): Promise<void> {
   const parsed = new URL(testDatabaseUrl);
-  const dbName = parsed.pathname.replace(/^\//, '');
+  const dbName = decodeURIComponent(parsed.pathname.replace(/^\//, ''));
   const adminUrl = new URL(testDatabaseUrl);
   adminUrl.pathname = '/postgres';
 
-  const client = new pg.Client({ connectionString: adminUrl.toString() });
+  const ssl = (process.env.DB_SSL ?? '').trim().toLowerCase() === 'true';
+  const client = new pg.Client({
+    connectionString: adminUrl.toString(),
+    ssl: ssl ? { rejectUnauthorized: true } : false,
+  });
   await client.connect();
   try {
     const result = await client.query('SELECT 1 FROM pg_database WHERE datname = $1', [dbName]);

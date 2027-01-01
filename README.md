@@ -73,8 +73,8 @@ Run checks from the repository root:
 | `npm test`             | Runs Vitest tests in `api` against `sliqdesk_test` (requires Postgres running) |
 | `npm run typecheck`    | Generates Prisma client and runs TypeScript 6.0 checks                         |
 | `npm run build`        | Generates Prisma client and builds `api` and `web`                             |
-| `npm run db:migrate`   | Applies pending Prisma migrations (requires `DATABASE_URL`)                    |
-| `npm run db:seed`      | Runs compiled idempotent seed (requires `DATABASE_URL`)                        |
+| `npm run db:migrate`   | Applies pending Prisma migrations (uses `DB_*` or `DATABASE_URL`)              |
+| `npm run db:seed`      | Runs compiled idempotent seed (uses `DB_*` or `DATABASE_URL`)                  |
 
 Database commands inside `api/`:
 
@@ -95,7 +95,7 @@ npm run db:seed            # Run idempotent seed (build first with npm run build
 | `POST` | `/auth/logout` | Delete session + clear cookie (204)                                 |
 | `GET`  | `/auth/me`     | Return authenticated user, role, and organization (200, needs auth) |
 
-Tests use the dedicated `sliqdesk_test` database (`TEST_DATABASE_URL`, auto-created and migrated on test startup) and refuse to run against the development database `sliqdesk`. Start PostgreSQL first (`docker compose up -d db`), then run:
+Tests use the dedicated `DB_TEST_NAME` database (default `sliqdesk_test`, auto-created and migrated on test startup; optional `TEST_DATABASE_URL` override) and refuse to run against the development database `DB_NAME`. Start PostgreSQL first (`docker compose up -d db`), then run:
 
 ```bash
 npm test

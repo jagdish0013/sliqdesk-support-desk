@@ -1,7 +1,9 @@
-import 'dotenv/config';
 import bcrypt from 'bcrypt';
 import { createPrismaClient } from './db.js';
+import { loadEnvFiles } from './env.js';
 import type { Priority, Role, Status } from './generated/prisma/enums.js';
+
+loadEnvFiles();
 
 // Local demo password only (not a real secret).
 const DEMO_PASSWORD = 'DemoPass123!';
