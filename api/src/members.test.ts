@@ -15,6 +15,7 @@ const testConfig: AppConfig = {
   sessionTtlMs: 60 * 60 * 1000,
   sessionCookieName: DEFAULT_SESSION_COOKIE_NAME,
   bcryptRounds: 4,
+  slaMinutes: 2,
 };
 
 function getCookie(setCookieHeader: string[] | string | undefined): string {

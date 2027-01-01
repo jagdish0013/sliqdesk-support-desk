@@ -41,6 +41,7 @@ services:
       WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:5173}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
       SESSION_TTL_HOURS: ${SESSION_TTL_HOURS:-168}
+      SLA_MINUTES: ${SLA_MINUTES:-2}
     ports:
       - '${API_PORT:-3000}:3000'
     healthcheck:

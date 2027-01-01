@@ -6,12 +6,14 @@ export interface AppConfig {
   sessionTtlMs: number;
   sessionCookieName: string;
   bcryptRounds: number;
+  slaMinutes: number;
 }
 
 export const DEFAULT_SESSION_COOKIE_NAME = 'sliqdesk_session';
 const DEFAULT_WEB_ORIGIN = 'http://localhost:5173';
 const DEFAULT_SESSION_TTL_HOURS = 168; // 7 days
 const DEFAULT_BCRYPT_ROUNDS = 12;
+const DEFAULT_SLA_MINUTES = 2;
 
 function normalizeOrigin(raw: string): string {
   const url = new URL(raw.trim());
@@ -69,6 +71,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     DEFAULT_SESSION_TTL_HOURS,
     'SESSION_TTL_HOURS',
   );
+  const slaMinutes = parsePositiveInt(env.SLA_MINUTES, DEFAULT_SLA_MINUTES, 'SLA_MINUTES');
 
   return {
     port,
@@ -78,5 +81,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     sessionTtlMs: sessionTtlHours * 60 * 60 * 1000,
     sessionCookieName: DEFAULT_SESSION_COOKIE_NAME,
     bcryptRounds: DEFAULT_BCRYPT_ROUNDS,
+    slaMinutes,
   };
 }

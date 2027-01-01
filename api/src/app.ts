@@ -7,6 +7,7 @@ import type { PrismaClient } from './generated/prisma/client.js';
 import { createOriginGuard } from './middleware/origin.js';
 import { createAuthRouter } from './routes/auth.js';
 import { createMembersRouter } from './routes/members.js';
+import { createTicketsRouter } from './routes/tickets.js';
 
 export interface CreateAppOptions {
   prisma?: PrismaClient;
@@ -32,6 +33,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
   if (options.prisma) {
     app.use('/auth', createAuthRouter(options.prisma, config));
     app.use('/members', createMembersRouter(options.prisma, config));
+    app.use('/tickets', createTicketsRouter(options.prisma, config));
   }
 
   app.use((_req: Request, _res: Response, next) => {

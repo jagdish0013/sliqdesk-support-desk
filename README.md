@@ -1,6 +1,6 @@
 # SliqDesk
 
-Multi-tenant support desk SaaS built incrementally in 8 parts. This repository is currently at **Part 4 of 8: Member Management and Permissions**.
+Multi-tenant support desk SaaS built incrementally in 8 parts. This repository is currently at **Part 5 of 8: Tickets and Comments**.
 
 ## Prerequisites
 
@@ -104,14 +104,16 @@ npm run db:seed            # Run idempotent seed (build first with npm run build
 | `PATCH`  | `/members/:id` | `ADMIN` only (`403`) | Change member role (last active `ADMIN` protected; `VIEWER` unassigns)  |
 | `DELETE` | `/members/:id` | `ADMIN` only (`403`) | Soft-delete member, revoke sessions, unassign open/active tickets (204) |
 
-## Member Endpoints
+## Ticket & Comment Endpoints
 
-| Method   | Path           | Access               | Purpose                                                                 |
-| -------- | -------------- | -------------------- | ----------------------------------------------------------------------- |
-| `GET`    | `/members`     | Any logged-in user   | List active members (`email` returned to `ADMIN` only)                  |
-| `POST`   | `/members`     | `ADMIN` only (`403`) | Add member with role and temporary password (201, duplicate email 409)  |
-| `PATCH`  | `/members/:id` | `ADMIN` only (`403`) | Change member role (last active `ADMIN` protected; `VIEWER` unassigns)  |
-| `DELETE` | `/members/:id` | `ADMIN` only (`403`) | Soft-delete member, revoke sessions, unassign open/active tickets (204) |
+| Method  | Path                    | Access                 | Purpose                                                               |
+| ------- | ----------------------- | ---------------------- | --------------------------------------------------------------------- |
+| `POST`  | `/tickets`              | `ADMIN`, `AGENT`       | Create open ticket with optional assignee and SLA deadline (201)      |
+| `GET`   | `/tickets`              | Any logged-in user     | List/filter (`status`, `priority`, `assignee` or `unassigned`), paged |
+| `GET`   | `/tickets/:id`          | Any logged-in user     | Fetch ticket details (`404` for other orgs)                           |
+| `PATCH` | `/tickets/:id`          | `ADMIN`, assigned/open | Update `status`, `priority`, `assigneeId` only (strict transitions)   |
+| `GET`   | `/tickets/:id/comments` | Any logged-in user     | List comments oldest-first, paginated                                 |
+| `POST`  | `/tickets/:id/comments` | `ADMIN`, `AGENT`       | Add comment; first response sets `firstResponseAt` & clears overdue   |
 
 Tests use the dedicated `DB_TEST_NAME` database (default `sliqdesk_test`, auto-created and migrated on test startup; optional `TEST_DATABASE_URL` override) and refuse to run against the development database `DB_NAME`. Start PostgreSQL first (`docker compose up -d db`), then run:
 
