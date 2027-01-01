@@ -1,6 +1,6 @@
 # SliqDesk
 
-Multi-tenant support desk SaaS built incrementally in 8 parts. This repository is currently at **Part 6 of 8: Real-Time and SLA Alerts**.
+Multi-tenant support desk SaaS built incrementally in 8 parts. This repository is currently at **Part 7 of 8: React Frontend**.
 
 ## Prerequisites
 
